@@ -37,6 +37,7 @@ import LcmsAudio from './media/LcmsAudio.vue'
 import LcmsPdfViewer from './media/LcmsPdfViewer.vue'
 import LcmsGoogleMaps from './media/LcmsGoogleMaps.vue'
 import LcmsOpenStreetMap from './media/LcmsOpenStreetMap.vue'
+import LcmsStoreLocator from './media/LcmsStoreLocator.vue'
 
 // Layout widgets
 import LcmsHero from './layout/LcmsHero.vue'
@@ -158,6 +159,7 @@ export const widgetComponents: Record<string, Component> = {
   'pdf-viewer': LcmsPdfViewer,
   'google-maps': LcmsGoogleMaps,
   openstreetmap: LcmsOpenStreetMap,
+  'store-locator': LcmsStoreLocator,
 
   // Layout
   hero: LcmsHero,
@@ -296,6 +298,7 @@ export {
   LcmsPdfViewer,
   LcmsGoogleMaps,
   LcmsOpenStreetMap,
+  LcmsStoreLocator,
   // Layout
   LcmsHero,
   LcmsHeroSlider,
