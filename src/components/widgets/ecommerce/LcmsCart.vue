@@ -94,7 +94,6 @@ const t = (key: string) => {
       editConfiguration: 'Edytuj konfigurację',
       tierHint: 'Dodaj jeszcze {n} szt. „{product}”, a dostaniesz rabat {value}',
       perItem: 'szt.',
-      inPrice: 'w cenie',
       bestPicked: 'Rabaty się nie łączą — naliczyliśmy dla Ciebie najkorzystniejszy.',
     },
     en: {
@@ -114,7 +113,6 @@ const t = (key: string) => {
       editConfiguration: 'Edit configuration',
       tierHint: 'Add {n} more of “{product}” to get {value} off',
       perItem: 'item',
-      inPrice: 'included',
       bestPicked: 'Discounts don’t stack — we applied the best one for you.',
     },
   }
@@ -122,8 +120,22 @@ const t = (key: string) => {
 }
 
 const tierDiscounts = computed(() => cart.cart.value?.totals.price_rule_discounts || [])
-const optionDiscounts = computed(() => cart.cart.value?.totals.option_discounts || [])
-const bestPicked = computed(() => !!cart.cart.value?.totals.best_discount_picked)
+// Rabat z opcji (np. „album do zestawu −20%”) jest już w cenie linii —
+// pokazujemy go przy produkcie jako cenę przed i po.
+function optionDiscount(item: { metadata?: any }): { amount: number, names: string[] } {
+  let amount = 0
+  const names: string[] = []
+  for (const opt of item.metadata?.configured_options || []) {
+    const delta = Number(opt?.price_delta || 0)
+    if (delta < 0) {
+      amount -= delta
+      if (opt.option_name) names.push(String(opt.option_name))
+    }
+  }
+  return { amount: Math.round(amount * 100) / 100, names }
+}
+// Sklep nie łączy rabatów, a reguła z podsumowania wygrała z inną.
+const bestPicked = computed(() => !!cart.cart.value?.totals.best_discount_picked && tierDiscounts.value.length > 0)
 const nextTiers = computed(() => cart.cart.value?.totals.next_tiers || [])
 // Discount not explained by quantity tiers (coupons) keeps the generic row.
 const otherDiscount = computed(() => {
@@ -261,7 +273,17 @@ function handleCheckout() {
                  plugins; whichever ones the host registered for this slot
                  mount themselves and receive the `item` as a prop. -->
             <PluginSlot name="cart.item.extras" :context="{ item }" />
-            <div class="lcms-cart__item-price">{{ money(item.unit_price) }}</div>
+            <div class="lcms-cart__item-price">
+              <s
+                v-if="optionDiscount(item).amount > 0"
+                class="lcms-cart__item-price-old"
+              >{{ money(Number(item.unit_price) + optionDiscount(item).amount) }}</s>
+              {{ money(item.unit_price) }}
+            </div>
+            <div
+              v-if="optionDiscount(item).amount > 0"
+              class="lcms-cart__item-discount"
+            >{{ optionDiscount(item).names.join(', ') }}</div>
           </div>
 
           <div class="lcms-cart__item-actions">
@@ -314,15 +336,6 @@ function handleCheckout() {
           class="lcms-cart__summary-row lcms-cart__summary-row--discount"
         >
           <span>{{ d.rule_name }} ({{ tierValue(d.discount_type, d.discount_value) }})</span>
-          <span>−{{ moneyExact(d.amount) }}</span>
-        </div>
-
-        <div
-          v-for="d in optionDiscounts"
-          :key="'opt-' + d.name"
-          class="lcms-cart__summary-row lcms-cart__summary-row--discount"
-        >
-          <span>{{ d.name }} ({{ t('inPrice') }})</span>
           <span>−{{ moneyExact(d.amount) }}</span>
         </div>
 
@@ -580,6 +593,16 @@ function handleCheckout() {
 .lcms-cart__item-price {
   font-size: 0.875rem;
   color: var(--lcms-color-text, #4b5563);
+}
+
+.lcms-cart__item-price-old {
+  opacity: 0.6;
+  margin-right: 0.35em;
+}
+
+.lcms-cart__item-discount {
+  font-size: 0.8rem;
+  color: var(--lcms-color-success, #10b981);
 }
 
 .lcms-cart__item-actions {
