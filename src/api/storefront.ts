@@ -322,6 +322,8 @@ export interface StorefrontCart {
     shipping_cost: number
     total: number
     price_rule_discounts?: StorefrontCartTierDiscount[]
+    option_discounts?: { name: string, amount: number }[]
+    best_discount_picked?: boolean
     next_tiers?: StorefrontCartNextTier[]
   }
   expires_at: string | null

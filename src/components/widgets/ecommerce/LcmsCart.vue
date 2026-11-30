@@ -94,6 +94,8 @@ const t = (key: string) => {
       editConfiguration: 'Edytuj konfigurację',
       tierHint: 'Dodaj jeszcze {n} szt. „{product}”, a dostaniesz rabat {value}',
       perItem: 'szt.',
+      inPrice: 'w cenie',
+      bestPicked: 'Rabaty się nie łączą — naliczyliśmy dla Ciebie najkorzystniejszy.',
     },
     en: {
       summary: 'Summary',
@@ -112,12 +114,16 @@ const t = (key: string) => {
       editConfiguration: 'Edit configuration',
       tierHint: 'Add {n} more of “{product}” to get {value} off',
       perItem: 'item',
+      inPrice: 'included',
+      bestPicked: 'Discounts don’t stack — we applied the best one for you.',
     },
   }
   return dict[lang]?.[key] || dict.pl[key] || key
 }
 
 const tierDiscounts = computed(() => cart.cart.value?.totals.price_rule_discounts || [])
+const optionDiscounts = computed(() => cart.cart.value?.totals.option_discounts || [])
+const bestPicked = computed(() => !!cart.cart.value?.totals.best_discount_picked)
 const nextTiers = computed(() => cart.cart.value?.totals.next_tiers || [])
 // Discount not explained by quantity tiers (coupons) keeps the generic row.
 const otherDiscount = computed(() => {
@@ -310,6 +316,17 @@ function handleCheckout() {
           <span>{{ d.rule_name }} ({{ tierValue(d.discount_type, d.discount_value) }})</span>
           <span>−{{ moneyExact(d.amount) }}</span>
         </div>
+
+        <div
+          v-for="d in optionDiscounts"
+          :key="'opt-' + d.name"
+          class="lcms-cart__summary-row lcms-cart__summary-row--discount"
+        >
+          <span>{{ d.name }} ({{ t('inPrice') }})</span>
+          <span>−{{ moneyExact(d.amount) }}</span>
+        </div>
+
+        <p v-if="bestPicked" class="lcms-cart__best-note">{{ t('bestPicked') }}</p>
 
         <div v-if="otherDiscount > 0" class="lcms-cart__summary-row lcms-cart__summary-row--discount">
           <span>{{ t('discount') }}</span>
@@ -670,6 +687,12 @@ function handleCheckout() {
   align-items: center;
   padding: 0.5rem 0;
   font-size: 0.875rem;
+}
+
+.lcms-cart__best-note {
+  margin: 0 0 12px;
+  font-size: 0.85em;
+  opacity: 0.75;
 }
 
 .lcms-cart__summary-row--discount {
