@@ -49,7 +49,9 @@ function resolveColor(val: string | null | undefined, fallback: string): string 
 const config = computed(() => (props.data as any).widget || props.data || {})
 
 // ── Element groups ───────────────────────────────────────────────────
-const slides = computed<HeroSliderSlide[]>(() => Array.isArray(config.value.items) ? config.value.items : [])
+const slides = computed<HeroSliderSlide[]>(() => Array.isArray(config.value.items)
+  ? config.value.items.filter((item: HeroSliderSlide) => item?.enabled !== false)
+  : [])
 const layoutGroup = computed(() => config.value.layout || {})
 const labelGroup = computed(() => config.value.label || {})
 const headingGroup = computed(() => config.value.heading || {})
@@ -348,7 +350,10 @@ const backgroundMediaStyle = (item: HeroSliderSlide): Record<string, string> | n
   const bg = item.background || {}
   const img = bg.image_optimized || bg.image
   if ((bg.type || 'image') === 'image' && img) {
-    return { backgroundImage: `url(${img})`, backgroundPosition: bg.focal || 'center' }
+    // Images go through CSS variables so a media query can swap in the phone
+    // photo — the browser downloads only the background that actually applies.
+    const mobile = bg.image_mobile_optimized || bg.image_mobile || img
+    return { '--hs-bg-img': `url(${img})`, '--hs-bg-img-m': `url(${mobile})`, backgroundPosition: bg.focal || 'center' }
   }
   return null
 }

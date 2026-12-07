@@ -539,6 +539,8 @@ export interface StorefrontListingFilters {
   min_price?: number
   max_price?: number
   in_stock?: boolean
+  /** Only products with an active sale price (compare_at_price > price). */
+  on_sale?: boolean
   attr?: Record<string, string>
   attr_min?: Record<string, number>
   attr_max?: Record<string, number>

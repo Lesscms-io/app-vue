@@ -4,7 +4,7 @@ import { pluralWord } from '../../../utils/pluralCount'
  * Product Grid Widget (E-commerce)
  *
  * Displays products from LessCommerce in a responsive grid.
- * Sources: latest, category, featured.
+ * Sources: latest, category, featured, on_sale (only products with an active sale price).
  */
 
 import { computed, ref, onMounted, onBeforeUnmount, onServerPrefetch, watch, inject, type Ref } from 'vue'
@@ -416,6 +416,7 @@ async function fetchProducts() {
     } else {
       const response = await client.value.getProducts({
         ...shopFilters.value.filters,
+        ...(source.value === 'on_sale' ? { on_sale: true } : {}),
         per_page: limit.value,
         sort_by: (shopFilters.value.sort || sortBy.value) as any,
         ...(enablePagination.value ? { page: currentPage.value } : {}),

@@ -2,7 +2,10 @@
 /**
  * Category Grid Widget (E-commerce)
  *
- * Displays top-level product categories from LessCommerce.
+ * Displays product categories from LessCommerce.
+ * source = 'all' (default): top-level categories in shop order.
+ * source = 'manual': only the slugs listed in config.category_slugs, in that order
+ * (subcategories allowed — the tree is flattened for lookup).
  */
 
 import { computed, ref, onMounted, onServerPrefetch, watch, inject, type Ref } from 'vue'
@@ -31,8 +34,28 @@ const headingText = computed(() => extractValue(props.data?.heading?.text) || ''
 const columns = computed(() => Number(config.value.columns) || 3)
 const columnsMobile = computed(() => Number(config.value.columns_mobile) || 1)
 const showDescription = computed(() => config.value.show_description === true)
+// 'overlay' (default): name on a gradient over the image; 'caption': square image, name below it
+const cardStyle = computed(() => (config.value.card_style === 'caption' ? 'caption' : 'overlay'))
 
-const categories = ref<StorefrontCategory[]>([])
+const source = computed(() => (config.value.source === 'manual' ? 'manual' : 'all'))
+const manualSlugs = computed<string[]>(() => {
+  const raw = config.value.category_slugs
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[\n,]/)
+  return list.map((s: any) => String(s).trim()).filter(Boolean)
+})
+
+function flatten(tree: StorefrontCategory[]): StorefrontCategory[] {
+  return tree.flatMap((c) => [c, ...flatten(c.children || [])])
+}
+
+function pickCategories(tree: StorefrontCategory[]): StorefrontCategory[] {
+  if (source.value !== 'manual') return tree
+  const bySlug = new Map(flatten(tree).filter((c) => c.slug).map((c) => [c.slug as string, c]))
+  return manualSlugs.value.map((slug) => bySlug.get(slug)).filter(Boolean) as StorefrontCategory[]
+}
+
+const allCategories = ref<StorefrontCategory[]>([])
+const categories = computed(() => pickCategories(allCategories.value))
 const isLoading = ref(false)
 const error = ref<string | null>(null)
 
@@ -55,10 +78,10 @@ async function fetchCategories() {
 
   try {
     const response = await client.value.getCategories()
-    categories.value = response.data || []
+    allCategories.value = response.data || []
   } catch (err: any) {
     error.value = err.message || (props.language === 'en' ? 'Failed to load categories' : 'Nie udało się załadować kategorii')
-    categories.value = []
+    allCategories.value = []
   } finally {
     isLoading.value = false
   }
@@ -71,7 +94,7 @@ onServerPrefetch(async () => {
 })
 
 onMounted(() => {
-  if (isAvailable.value && categories.value.length === 0 && !error.value) {
+  if (isAvailable.value && allCategories.value.length === 0 && !error.value) {
     fetchCategories()
   }
 })
@@ -108,6 +131,7 @@ const t = (key: string) => {
         :key="category.uuid"
         :href="categoryUrl(category.slug)"
         class="lcms-category-card"
+        :class="`lcms-category-card--${cardStyle}`"
       >
         <div class="lcms-category-card__image-wrap">
           <img
@@ -122,12 +146,18 @@ const t = (key: string) => {
               <path d="M3 7h18M3 12h18M3 17h18" />
             </svg>
           </div>
-          <div class="lcms-category-card__overlay">
+          <div v-if="cardStyle === 'overlay'" class="lcms-category-card__overlay">
             <h4 class="lcms-category-card__name">{{ categoryName(category, language) }}</h4>
             <p v-if="showDescription && category.description" class="lcms-category-card__description">
               {{ category.description }}
             </p>
           </div>
+        </div>
+        <div v-if="cardStyle === 'caption'" class="lcms-category-card__caption">
+          <span class="lcms-category-card__name">{{ categoryName(category, language) }}</span>
+          <p v-if="showDescription && category.description" class="lcms-category-card__description">
+            {{ category.description }}
+          </p>
         </div>
       </a>
     </div>
@@ -250,6 +280,48 @@ const t = (key: string) => {
   margin: 0.5rem 0 0;
   opacity: 0.9;
   line-height: 1.4;
+}
+
+/* caption variant: square image, name in a band below — uniform tiles regardless of photo */
+.lcms-category-card--caption {
+  background: var(--lcms-color-background, #fff);
+  box-shadow: 0 0 0 1px var(--lcms-color-border, #e5e7eb);
+}
+
+.lcms-category-card--caption .lcms-category-card__image-wrap {
+  aspect-ratio: 1 / 1;
+}
+
+.lcms-category-card__caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.6rem;
+  padding: 0.625rem 0.75rem;
+  text-align: center;
+  background: var(--lcms-color-background-alt, #f3f4f6);
+}
+
+.lcms-category-card__caption .lcms-category-card__name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--lcms-color-text, #1f2937);
+}
+
+.lcms-category-card--caption:hover .lcms-category-card__name {
+  color: var(--lcms-color-primary, currentColor);
+}
+
+.lcms-category-card__caption .lcms-category-card__description {
+  color: var(--lcms-color-muted, #6b7280);
+}
+
+@media (max-width: 768px) {
+  .lcms-category-card__caption .lcms-category-card__name {
+    font-size: 0.8125rem;
+  }
 }
 
 @keyframes lcms-skel {

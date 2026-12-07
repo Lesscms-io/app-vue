@@ -276,6 +276,8 @@ export interface HeroSliderButton {
 
 export interface HeroSliderSlide {
   uuid?: string
+  /** false = slide switched off in the editor (kept, not shown). */
+  enabled?: boolean
   label_show?: boolean
   label_style?: 'inherit' | 'pill' | 'outline' | 'text'
   label?: MultilingualValue
@@ -285,6 +287,9 @@ export interface HeroSliderSlide {
     type?: 'image' | 'video' | 'color'
     image?: string
     image_optimized?: string
+    /** Separate photo for phones (≤767px); empty = desktop image. */
+    image_mobile?: string
+    image_mobile_optimized?: string
     video?: string
     color?: string
     focal?: string

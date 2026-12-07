@@ -14,6 +14,8 @@ import { useLanguage } from '@/composables/useLanguage'
 import { useResponsiveSettings } from '@/composables/useResponsiveSettings'
 import { buildSrc, buildSrcset } from '@/composables/useImageOptimization'
 import type { MenuItem } from '@/api/types'
+import LcmsCurrencySwitcher from '../ecommerce/LcmsCurrencySwitcher.vue'
+import LcmsLanguageSwitcher from './LcmsLanguageSwitcher.vue'
 
 defineOptions({
   inheritAttrs: false
@@ -55,6 +57,38 @@ const logoGroup = computed(() => props.data.logo || {})
 const configGroup = computed(() => props.data.config || {})
 const ctaGroup = computed(() => props.data.cta || {})
 const dropdownGroup = computed(() => props.data.dropdown || {})
+// Mobile drawer extras (hamburger mode only): search field, currency and language switchers
+const drawerGroup = computed(() => props.data.drawer || {})
+const drawerSearch = computed(() => drawerGroup.value.search === true)
+const drawerSearchUrl = computed(() => drawerGroup.value.search_url || '/szukaj')
+const drawerSearchPlaceholder = computed(() => {
+  const v = drawerGroup.value.search_placeholder
+  const text = v && typeof v === 'object' ? (extractValue(v) as string) : v
+  return text || (props.language === 'en' ? 'Search products…' : 'Szukaj produktów…')
+})
+const drawerCurrency = computed(() => drawerGroup.value.currency === true)
+const drawerLanguage = computed(() => drawerGroup.value.language === true)
+const hasDrawerExtras = computed(() => drawerSearch.value || drawerCurrency.value || drawerLanguage.value)
+const drawerQuery = ref('')
+
+function submitDrawerSearch() {
+  const q = drawerQuery.value.trim()
+  if (!q) return
+  const url = drawerSearchUrl.value
+  closeHamburger()
+  window.location.href = `${url}${url.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}`
+}
+
+// "All in <category>" row on top of an opened drawer submenu — the parent row only
+// toggles the accordion, so without it the parent's own page is unreachable on phones.
+function hasOwnUrl(item: MenuItem): boolean {
+  const url = getItemUrl(item)
+  return !!url && url !== '#'
+}
+
+function allInLabel(item: MenuItem): string {
+  return `${props.language === 'en' ? 'All:' : 'Wszystko:'} ${getItemLabel(item)}`
+}
 
 // Config group
 const menuCode = computed(() => configGroup.value.menu_code || '')
@@ -777,14 +811,56 @@ function isItemActiveDeep(item: MenuItem): boolean {
               ref="submenuRefs"
               class="lcms-menu__submenu"
               :class="{ 'lcms-menu__submenu--open': !isHamburgerMode || openSubmenus[item.id] }"
-              :style="isHamburgerMode && openSubmenus[item.id] ? { maxHeight: `${item.children.length * 52}px` } : undefined"
             >
+              <li
+                v-if="isHamburgerMode && hasOwnUrl(item)"
+                class="lcms-menu__subitem lcms-menu__subitem--all"
+              >
+                <a
+                  :href="getItemUrl(item)"
+                  class="lcms-menu__sublink"
+                  :class="{ 'lcms-menu__sublink--active': isItemActive(item) }"
+                  :target="getItemTarget(item)"
+                  @click="handleLinkClick"
+                >
+                  {{ allInLabel(item) }}
+                </a>
+              </li>
               <li
                 v-for="child in item.children"
                 :key="child.id"
                 class="lcms-menu__subitem"
+                :class="{ 'lcms-menu__subitem--has-children': isHamburgerMode && child.children && child.children.length > 0 }"
               >
+                <div
+                  v-if="isHamburgerMode && child.children && child.children.length > 0"
+                  class="lcms-menu__sublink-row"
+                >
+                  <a
+                    :href="getItemUrl(child)"
+                    class="lcms-menu__sublink"
+                    :class="{ 'lcms-menu__sublink--active': isItemActive(child) }"
+                    :target="getItemTarget(child)"
+                    @click="handleLinkClick"
+                  >
+                    {{ getItemLabel(child) }}
+                  </a>
+                  <button
+                    type="button"
+                    class="lcms-menu__subtoggle"
+                    :aria-expanded="openSubmenus[child.id] ? 'true' : 'false'"
+                    :aria-label="getItemLabel(child)"
+                    @click.stop="toggleSubmenu(child.id)"
+                  >
+                    <span class="lcms-menu__chevron" :class="{ 'lcms-menu__chevron--open': openSubmenus[child.id] }">
+                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                  </button>
+                </div>
                 <a
+                  v-else
                   :href="getItemUrl(child)"
                   class="lcms-menu__sublink"
                   :class="{ 'lcms-menu__sublink--active': isItemActive(child) }"
@@ -793,10 +869,73 @@ function isItemActiveDeep(item: MenuItem): boolean {
                 >
                   {{ getItemLabel(child) }}
                 </a>
+                <ul
+                  v-if="isHamburgerMode && child.children && child.children.length > 0"
+                  class="lcms-menu__submenu lcms-menu__submenu--nested"
+                  :class="{ 'lcms-menu__submenu--open': openSubmenus[child.id] }"
+                >
+                  <li
+                    v-for="grandchild in child.children"
+                    :key="grandchild.id"
+                    class="lcms-menu__subitem"
+                  >
+                    <a
+                      :href="getItemUrl(grandchild)"
+                      class="lcms-menu__sublink"
+                      :class="{ 'lcms-menu__sublink--active': isItemActive(grandchild) }"
+                      :target="getItemTarget(grandchild)"
+                      @click="handleLinkClick"
+                    >
+                      {{ getItemLabel(grandchild) }}
+                    </a>
+                  </li>
+                </ul>
               </li>
             </ul>
           </li>
         </ul>
+
+        <!-- Drawer extras (phones): search, currency, language -->
+        <div
+          v-if="isHamburgerMode && hasDrawerExtras"
+          class="lcms-menu__drawer-extras"
+        >
+          <form
+            v-if="drawerSearch"
+            class="lcms-menu__drawer-search"
+            role="search"
+            @submit.prevent="submitDrawerSearch"
+          >
+            <input
+              v-model="drawerQuery"
+              type="search"
+              :placeholder="drawerSearchPlaceholder"
+              :aria-label="drawerSearchPlaceholder"
+              enterkeyhint="search"
+            >
+            <button
+              type="submit"
+              :aria-label="drawerSearchPlaceholder"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            </button>
+          </form>
+          <div
+            v-if="drawerCurrency || drawerLanguage"
+            class="lcms-menu__drawer-switchers"
+          >
+            <LcmsCurrencySwitcher
+              v-if="drawerCurrency"
+              :data="{ config: { display_mode: 'codes-symbols', layout: 'inline' } }"
+              :language="language"
+            />
+            <LcmsLanguageSwitcher
+              v-if="drawerLanguage"
+              :data="{ config: { display_mode: 'codes', layout: 'inline' } }"
+              :language="language"
+            />
+          </div>
+        </div>
 
         <!-- CTA Button (right position, default) -->
         <a
@@ -1369,7 +1508,104 @@ function isItemActiveDeep(item: MenuItem): boolean {
 }
 
 .lcms-menu--hamburger .lcms-menu__submenu--open {
-  max-height: 500px;
+  /* Big enough for long category lists (500px cut off shops with 10+ categories) */
+  max-height: 4000px;
+}
+
+/* 3rd level in the drawer: link + its own toggle, indented accordion */
+.lcms-menu__sublink-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.lcms-menu__sublink-row .lcms-menu__sublink {
+  flex: 1;
+  min-width: 0;
+}
+
+.lcms-menu__subtoggle {
+  display: flex;
+  align-items: center;
+  background: none;
+  border: none;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lcms-menu__subtoggle .lcms-menu__chevron {
+  padding: 14px 24px 14px 16px;
+}
+
+.lcms-menu--hamburger .lcms-menu__submenu--nested {
+  background: rgba(0, 0, 0, 0.025);
+}
+
+.lcms-menu--hamburger .lcms-menu__submenu--nested .lcms-menu__sublink {
+  padding-left: 60px;
+  font-size: 0.9rem;
+}
+
+.lcms-menu--hamburger .lcms-menu__submenu--nested .lcms-menu__sublink::before {
+  left: 44px;
+}
+
+.lcms-menu--hamburger .lcms-menu__subitem--all .lcms-menu__sublink {
+  font-weight: 600;
+  color: var(--lcms-menu-link-color, var(--lcms-color-dark, #333));
+}
+
+/* Drawer extras: search + currency / language */
+.lcms-menu__drawer-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 24px 24px;
+  box-sizing: border-box;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.lcms-menu__drawer-search {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--lcms-color-border, #e5e7eb);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--lcms-color-white, #fff);
+}
+
+.lcms-menu__drawer-search input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 11px 16px;
+  font: inherit;
+  font-size: 16px; /* ≥16px: iOS does not zoom the page on focus */
+  color: var(--lcms-color-text, #333);
+}
+
+.lcms-menu__drawer-search button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: var(--lcms-color-primary, #333);
+  color: var(--lcms-color-white, #fff);
+  width: 46px;
+  align-self: stretch;
+  cursor: pointer;
+}
+
+.lcms-menu__drawer-switchers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .lcms-menu--hamburger .lcms-menu__subitem {

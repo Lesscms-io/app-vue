@@ -2926,9 +2926,14 @@
 .hs-bg__media {
   position: absolute;
   inset: 0;
+  background-image: var(--hs-bg-img);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+}
+
+@media (max-width: 767px) {
+  .hs-bg__media { background-image: var(--hs-bg-img-m, var(--hs-bg-img)); }
 }
 
 .hs-bg__video {
