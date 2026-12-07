@@ -13,6 +13,7 @@ import { useLanguage } from '../../../composables/useLanguage'
 import { useStorefront } from '../../../composables/useStorefront'
 import type { StorefrontCategory } from '../../../api/storefront'
 import { categoryName } from '../../../api/storefront'
+import { buildSrc, buildSrcset } from '../../../composables/useImageOptimization'
 
 defineOptions({ inheritAttrs: false })
 
@@ -64,6 +65,12 @@ const categoryUrl = (slug: string | null) => {
   const route = projectConfig?.value?.commerce?.routes?.category || '/kategoria/:slug'
   return route.replace(':slug', slug)
 }
+
+// Images on our proxy get resized variants; foreign hosts (e.g. an old shop) stay as they are.
+const isProxied = (url: string) => /^https:\/\/img\.lesscms\.io\//.test(url)
+const imageSrc = (url: string) => (isProxied(url) ? buildSrc(url, 480) : url)
+const imageSrcset = (url: string) => (isProxied(url) ? buildSrcset(url, [240, 480, 800]) : undefined)
+const imageSizes = computed(() => `(max-width: 768px) ${Math.round(100 / columnsMobile.value)}vw, ${Math.round(100 / columns.value)}vw`)
 
 const gridStyle = computed(() => ({
   '--lcms-cat-cols-desktop': columns.value,
@@ -136,7 +143,9 @@ const t = (key: string) => {
         <div class="lcms-category-card__image-wrap">
           <img
             v-if="category.image"
-            :src="category.image"
+            :src="imageSrc(category.image)"
+            :srcset="imageSrcset(category.image)"
+            :sizes="imageSrcset(category.image) ? imageSizes : undefined"
             :alt="categoryName(category, language)"
             class="lcms-category-card__image"
             loading="lazy"
