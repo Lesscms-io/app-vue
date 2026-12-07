@@ -553,16 +553,37 @@ function isItemActiveDeep(item: MenuItem): boolean {
               v-for="child in item.children"
               :key="child.id"
               class="lcms-menu__subitem"
+              :class="{ 'lcms-menu__subitem--has-children': child.children && child.children.length > 0 }"
             >
               <a
                 :href="getItemUrl(child)"
                 class="lcms-menu__sublink"
-                :class="{ 'lcms-menu__sublink--active': isItemActive(child) }"
+                :class="{ 'lcms-menu__sublink--active': isItemActiveDeep(child) }"
                 :target="getItemTarget(child)"
                 @click="handleLinkClick"
               >
                 {{ getItemLabel(child) }}
               </a>
+              <ul
+                v-if="child.children && child.children.length > 0"
+                class="lcms-menu__submenu lcms-menu__submenu--flyout"
+              >
+                <li
+                  v-for="grandchild in child.children"
+                  :key="grandchild.id"
+                  class="lcms-menu__subitem"
+                >
+                  <a
+                    :href="getItemUrl(grandchild)"
+                    class="lcms-menu__sublink"
+                    :class="{ 'lcms-menu__sublink--active': isItemActive(grandchild) }"
+                    :target="getItemTarget(grandchild)"
+                    @click="handleLinkClick"
+                  >
+                    {{ getItemLabel(grandchild) }}
+                  </a>
+                </li>
+              </ul>
             </li>
           </ul>
         </li>
@@ -600,16 +621,37 @@ function isItemActiveDeep(item: MenuItem): boolean {
               v-for="child in item.children"
               :key="child.id"
               class="lcms-menu__subitem"
+              :class="{ 'lcms-menu__subitem--has-children': child.children && child.children.length > 0 }"
             >
               <a
                 :href="getItemUrl(child)"
                 class="lcms-menu__sublink"
-                :class="{ 'lcms-menu__sublink--active': isItemActive(child) }"
+                :class="{ 'lcms-menu__sublink--active': isItemActiveDeep(child) }"
                 :target="getItemTarget(child)"
                 @click="handleLinkClick"
               >
                 {{ getItemLabel(child) }}
               </a>
+              <ul
+                v-if="child.children && child.children.length > 0"
+                class="lcms-menu__submenu lcms-menu__submenu--flyout"
+              >
+                <li
+                  v-for="grandchild in child.children"
+                  :key="grandchild.id"
+                  class="lcms-menu__subitem"
+                >
+                  <a
+                    :href="getItemUrl(grandchild)"
+                    class="lcms-menu__sublink"
+                    :class="{ 'lcms-menu__sublink--active': isItemActive(grandchild) }"
+                    :target="getItemTarget(grandchild)"
+                    @click="handleLinkClick"
+                  >
+                    {{ getItemLabel(grandchild) }}
+                  </a>
+                </li>
+              </ul>
             </li>
           </ul>
         </li>
@@ -830,7 +872,7 @@ function isItemActiveDeep(item: MenuItem): boolean {
                 v-for="child in item.children"
                 :key="child.id"
                 class="lcms-menu__subitem"
-                :class="{ 'lcms-menu__subitem--has-children': isHamburgerMode && child.children && child.children.length > 0 }"
+                :class="{ 'lcms-menu__subitem--has-children': child.children && child.children.length > 0 }"
               >
                 <div
                   v-if="isHamburgerMode && child.children && child.children.length > 0"
@@ -870,9 +912,11 @@ function isItemActiveDeep(item: MenuItem): boolean {
                   {{ getItemLabel(child) }}
                 </a>
                 <ul
-                  v-if="isHamburgerMode && child.children && child.children.length > 0"
-                  class="lcms-menu__submenu lcms-menu__submenu--nested"
-                  :class="{ 'lcms-menu__submenu--open': openSubmenus[child.id] }"
+                  v-if="child.children && child.children.length > 0"
+                  class="lcms-menu__submenu"
+                  :class="isHamburgerMode
+                    ? ['lcms-menu__submenu--nested', { 'lcms-menu__submenu--open': openSubmenus[child.id] }]
+                    : 'lcms-menu__submenu--flyout'"
                 >
                   <li
                     v-for="grandchild in child.children"
@@ -1991,6 +2035,40 @@ function isItemActiveDeep(item: MenuItem): boolean {
 .lcms-menu__sublink--active {
   color: var(--lcms-menu-dropdown-link-hover-color, var(--lcms-menu-link-hover-color, var(--lcms-color-primary, #50a5f1))) !important;
   background-color: rgba(0, 0, 0, 0.04);
+}
+
+/* 3rd level on desktop: flyout to the right of the hovered row */
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__subitem {
+  position: relative;
+}
+
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__submenu--flyout {
+  top: -4px;
+  left: 100%;
+  margin-left: 2px;
+}
+
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__subitem:hover > .lcms-menu__submenu--flyout,
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__subitem:focus-within > .lcms-menu__submenu--flyout {
+  display: block;
+}
+
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__subitem--has-children > .lcms-menu__sublink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lcms-menu:not(.lcms-menu--hamburger) .lcms-menu__subitem--has-children > .lcms-menu__sublink::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.6;
+  flex-shrink: 0;
 }
 
 /* Scrolled state should NOT affect dropdown links — dropdown has its own colors */
