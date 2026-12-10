@@ -1677,7 +1677,7 @@
   z-index: var(--lcms-z-dropdown);
 }
 
-.lcms-menu__item:hover .lcms-menu__submenu {
+.lcms-menu__item:hover > .lcms-menu__submenu {
   display: block;
 }
 
