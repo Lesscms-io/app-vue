@@ -113,7 +113,7 @@ const { extractValue } = useLanguage(props.language)
 const projectConfig = inject<Ref<Record<string, any> | null>>('lesscms-project-config', ref(null))
 const projectStyles = computed(() => projectConfig?.value?.styles || {})
 
-const config = computed<Record<string, any>>(() => props.data.widget || props.data.config || {})
+const config = computed<Record<string, any>>(() => props.data.widget || props.data || {})
 const headingGroup = computed(() => config.value.heading || {})
 const configGroup = computed(() => config.value.config || {})
 const textsGroup = computed(() => config.value.texts || {})
