@@ -18,7 +18,7 @@
 import { computed, inject, ref, unref, type Ref } from 'vue'
 import { useLanguage } from '@/composables/useLanguage'
 import { resolveColor } from '@/utils/resolveColor'
-import { languageFlagSvg } from '@/utils/languageFlags'
+import { languageFlagSvg } from '../../../utils/languageFlags'
 
 defineOptions({
   inheritAttrs: false
