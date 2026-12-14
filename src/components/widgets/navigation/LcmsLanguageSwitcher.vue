@@ -7,7 +7,8 @@
  * Element-group structure: label, config
  *
  * Config options:
- * - display_mode: 'codes' (en, pl), 'names' (English, Polski), 'text-codes' (English / en)
+ * - display_mode: 'codes' (en, pl), 'names' (English, Polski), 'text-codes' (English / en),
+ *   'flags' (sama flaga), 'flags-codes' (flaga + PL)
  * - layout: 'dropdown' or 'inline'
  * - hide_current: boolean - hide the current language from the switcher
  *
@@ -17,6 +18,7 @@
 import { computed, inject, ref, unref, type Ref } from 'vue'
 import { useLanguage } from '@/composables/useLanguage'
 import { resolveColor } from '@/utils/resolveColor'
+import { languageFlagSvg } from '@/utils/languageFlags'
 
 defineOptions({
   inheritAttrs: false
@@ -112,6 +114,17 @@ function getLanguageDisplay(lang: string): string {
   }
 }
 
+const showFlags = computed(() => displayMode.value === 'flags' || displayMode.value === 'flags-codes')
+function flagFor(lang: string): string | null {
+  return showFlags.value ? languageFlagSvg(lang) : null
+}
+// Tekst obok flagi: przy samej fladze tylko wtedy, gdy flagi brak
+function textFor(lang: string): string {
+  if (displayMode.value === 'flags') return languageFlagSvg(lang) ? '' : lang.toUpperCase()
+  if (displayMode.value === 'flags-codes') return lang.toUpperCase()
+  return getLanguageDisplay(lang)
+}
+
 const isDropdown = computed(() => layout.value === 'dropdown')
 const isOpen = ref(false)
 
@@ -140,7 +153,8 @@ const rootStyle = computed(() => ({
         @blur="isOpen = false"
       >
         <span v-if="labelText" class="me-2">{{ labelText }}</span>
-        <span class="lang-code">{{ currentLanguage.toUpperCase() }}</span>
+        <span v-if="flagFor(currentLanguage)" class="lang-flag" v-html="flagFor(currentLanguage)" />
+        <span v-if="!flagFor(currentLanguage) || displayMode === 'flags-codes'" class="lang-code">{{ currentLanguage.toUpperCase() }}</span>
       </button>
       <ul
         class="dropdown-menu"
@@ -154,8 +168,10 @@ const rootStyle = computed(() => ({
             :class="{ active: lang.code === currentLanguage }"
             :hreflang="lang.code"
             :lang="lang.code"
+            :title="languageNames[lang.code]?.name"
           >
-            {{ getLanguageDisplay(lang.code) }}
+            <span v-if="flagFor(lang.code)" class="lang-flag" v-html="flagFor(lang.code)" />
+            {{ textFor(lang.code) }}
           </a>
         </li>
       </ul>
@@ -180,8 +196,11 @@ const rootStyle = computed(() => ({
           :hreflang="lang.code"
           :lang="lang.code"
           :aria-current="lang.code === currentLanguage ? 'true' : undefined"
+          :title="languageNames[lang.code]?.name"
+          :aria-label="languageNames[lang.code]?.name || lang.code"
         >
-          <span>{{ getLanguageDisplay(lang.code) }}</span>
+          <span v-if="flagFor(lang.code)" class="lang-flag" v-html="flagFor(lang.code)" />
+          <span v-if="textFor(lang.code)">{{ textFor(lang.code) }}</span>
         </a>
       </div>
     </div>
@@ -191,6 +210,28 @@ const rootStyle = computed(() => ({
 <style scoped>
 .lcms-language-switcher {
   display: inline-block;
+}
+
+.lang-flag {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.lcms-language-switcher .dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lcms-language-switcher .lang-link,
+.lcms-language-switcher .dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lcms-language-switcher--inline .lang-link:not(.active) .lang-flag {
+  opacity: 0.55;
 }
 
 /* Dropdown layout */
