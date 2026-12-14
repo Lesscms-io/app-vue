@@ -308,6 +308,10 @@ function formatOrderPrice(value: number | null | undefined): string {
           </template>
           <dt>{{ t('bankAccount') }}</dt>
           <dd>{{ order.bank_transfer.account_number }}</dd>
+          <template v-if="order.bank_transfer.swift">
+            <dt>SWIFT/BIC</dt>
+            <dd>{{ order.bank_transfer.swift }}</dd>
+          </template>
           <dt>{{ t('bankReference') }}</dt>
           <dd class="lcms-order-success__payinfo-ref">{{ order.bank_transfer.transfer_title }}</dd>
           <dt>{{ t('bankAmount') }}</dt>

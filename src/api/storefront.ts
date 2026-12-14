@@ -423,6 +423,7 @@ export interface StorefrontOrder {
     account_address: string
     bank_name: string
     account_number: string
+    swift?: string
     transfer_title: string
     amount: number
     currency: string
