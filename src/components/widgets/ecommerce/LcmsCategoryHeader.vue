@@ -35,6 +35,9 @@ const showBreadcrumbs = computed(() => config.value.show_breadcrumbs !== false)
 const showImage = computed(() => config.value.show_image !== false)
 const showDescription = computed(() => config.value.show_description !== false)
 const showProductCount = computed(() => config.value.show_product_count === true)
+const showSubcategories = computed(() => config.value.show_subcategories === true)
+// Direct children of the current category (the tree request already has them).
+const subcategories = computed(() => (category.value?.children || []).filter((c) => !!c.slug))
 const slugSource = computed(() => config.value.slug_source || 'url')
 const slugUrlSegment = computed(() => Number(config.value.slug_url_segment ?? 1))
 const staticSlug = computed(() => config.value.slug || '')
@@ -82,8 +85,8 @@ const homeUrl = '/'
 const t = (key: string) => {
   const lang = props.language || 'pl'
   const dict: Record<string, Record<string, string>> = {
-    pl: { home: 'Strona główna', categories: 'Kategorie', products: 'produktów', loading: 'Ładowanie...' },
-    en: { home: 'Home', categories: 'Categories', products: 'products', loading: 'Loading...' },
+    pl: { home: 'Strona główna', categories: 'Kategorie', subcategories: 'Podkategorie', products: 'produktów', loading: 'Ładowanie...' },
+    en: { home: 'Home', categories: 'Categories', subcategories: 'Subcategories', products: 'products', loading: 'Loading...' },
   }
   return dict[lang]?.[key] || dict.pl[key] || key
 }
@@ -168,10 +171,63 @@ const descriptionIsHtml = computed(() => /<\/?[a-z][^>]*>/i.test(category.value?
         </span>
       </div>
     </div>
+
+    <nav
+      v-if="showSubcategories && subcategories.length"
+      class="lcms-category-header__subcategories"
+      :aria-label="t('subcategories')"
+    >
+      <a
+        v-for="sub in subcategories"
+        :key="sub.uuid"
+        :href="categoryUrl(sub.slug)"
+        class="lcms-category-header__subcategory"
+      >{{ categoryName(sub, language) }}</a>
+    </nav>
   </div>
 </template>
 
 <style scoped>
+.lcms-category-header__subcategories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.lcms-category-header__subcategory {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--lcms-color-border, #e5e7eb);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--lcms-color-text, #1f2937);
+  background: var(--lcms-color-background, #fff);
+  text-decoration: none;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.lcms-category-header__subcategory:hover {
+  border-color: var(--lcms-color-primary, #3b82f6);
+  color: var(--lcms-color-primary, #3b82f6);
+}
+
+@media (max-width: 768px) {
+  /* Na telefonie przewijany pasek zamiast kilku wierszy nad produktami */
+  .lcms-category-header__subcategories {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: -1rem;
+    padding-right: 1rem;
+  }
+  .lcms-category-header__subcategories::-webkit-scrollbar { display: none; }
+  .lcms-category-header__subcategory { flex: 0 0 auto; }
+}
+
 .lcms-category-header {
   font-family: var(--lcms-font-body, system-ui, sans-serif);
   color: var(--lcms-color-text, #1f2937);
