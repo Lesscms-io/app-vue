@@ -12,6 +12,7 @@ import { computed, ref, onMounted, onBeforeUnmount, inject, type Ref } from 'vue
 import { useLanguage } from '../../../composables/useLanguage'
 import { useStorefront } from '../../../composables/useStorefront'
 import { formatPrice } from '../../../utils/currency'
+import { analyticsItem, trackPurchaseOnce } from '../../../utils/analytics'
 import type { StorefrontOrder } from '../../../api/storefront'
 
 defineOptions({ inheritAttrs: false })
@@ -221,6 +222,13 @@ async function fetchOrder() {
       }
       return
     }
+
+    trackPurchaseOnce(data.order_number, {
+      currency: data.currency || currency.value,
+      value: data.total,
+      shipping: data.shipping_cost,
+      items: (data.items || []).map((i) => analyticsItem(i.sku, i.product_name || i.name, i.unit_price, i.quantity)),
+    })
 
     // Transfer / COD stay pending until someone books the money — nothing to wait for.
     const offline = ['bank_transfer', 'cod', 'blik_phone'].includes(data.payment_method)

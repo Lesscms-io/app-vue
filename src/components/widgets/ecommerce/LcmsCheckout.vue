@@ -13,6 +13,7 @@ import { useCart } from '../../../composables/useCart'
 import { useCustomer } from '../../../composables/useCustomer'
 import { useToast } from '../../../composables/useToast'
 import { useShopCurrency, selectedOrderCurrency } from '../../../composables/useShopCurrency'
+import { analyticsItem, trackCommerce } from '../../../utils/analytics'
 import type { StorefrontShippingMethod, StorefrontShippingRestriction, StorefrontPickupPoint, StorefrontAddress } from '../../../api/storefront'
 import { countriesFor } from '../../../data/countries'
 import LcmsCountrySelect from '../../common/LcmsCountrySelect.vue'
@@ -45,7 +46,7 @@ const submitButtonText = computed(() =>
 const requireLogin = computed(() => config.value.require_login === true)
 const successRoute = computed(() => config.value.success_route || '/zamowienie/sukces')
 
-const { currency, money, moneyExact, format, lineAmount, cartSums } = useShopCurrency(projectConfig)
+const { currency, base: baseCurrency, money, moneyExact, format, lineAmount, cartSums } = useShopCurrency(projectConfig)
 const cartUrl = computed(() => projectConfig?.value?.commerce?.routes?.cart || '/koszyk')
 const loginUrl = computed(() => projectConfig?.value?.commerce?.routes?.account || '/konto')
 
@@ -708,7 +709,22 @@ watch(
   (products) => { if (products) void loadShippingMethods() }
 )
 
+// Statystyki: wejście do kasy z koszykiem, raz na otwarcie strony (koszyk dojeżdża po zamontowaniu).
+let checkoutTracked = false
+function trackBeginCheckout() {
+  const current = cart.cart.value
+  if (checkoutTracked || !current?.items?.length) return
+  checkoutTracked = true
+  trackCommerce('begin_checkout', {
+    currency: baseCurrency.value,
+    value: current.totals.total,
+    items: current.items.map((i) => analyticsItem(i.product?.sku, i.product?.name, i.unit_price, i.quantity)),
+  })
+}
+watch(() => cart.cart.value, trackBeginCheckout)
+
 onMounted(() => {
+  trackBeginCheckout()
   loadPaymentMethods()
   loadShippingMethods()
   // Pick up addresses added in /konto since the last time this view mounted —

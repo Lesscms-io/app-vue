@@ -80,6 +80,7 @@ export {
 // Utilities
 export { resolveColor, hexToRgba } from './utils/resolveColor'
 export { formatPrice, calculateDiscount } from './utils/currency'
+export { trackCommerce, analyticsItem } from './utils/analytics'
 
 // API
 export { createApiClient } from './api/client'

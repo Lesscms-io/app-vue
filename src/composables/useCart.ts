@@ -14,7 +14,8 @@
  */
 
 import { ref, computed, watch, type Ref, type ComputedRef } from 'vue'
-import { selectedOrderCurrency } from './useShopCurrency'
+import { selectedOrderCurrency, shopBaseCurrency } from './useShopCurrency'
+import { analyticsItem, trackCommerce } from '../utils/analytics'
 import { useStorefront } from './useStorefront'
 import { useCustomer } from './useCustomer'
 import type { StorefrontCart } from '../api/storefront'
@@ -185,6 +186,15 @@ function createCartStore(): CartStore {
       const uuid = await ensureCart()
       const response = await client.value.addToCart(uuid, productUuid, quantity, metadata)
       cart.value = response.data
+      // Ostatnia pasująca pozycja: ten sam produkt może być w koszyku w kilku konfiguracjach.
+      const line = [...(response.data?.items || [])].reverse().find((i) => i.product_uuid === productUuid)
+      if (line) {
+        trackCommerce('add_to_cart', {
+          currency: shopBaseCurrency(),
+          value: Number(line.unit_price) * quantity,
+          items: [analyticsItem(line.product?.sku, line.product?.name, line.unit_price, quantity)],
+        })
+      }
     } catch (err: any) {
       error.value = err.message || 'Failed to add item'
       throw err

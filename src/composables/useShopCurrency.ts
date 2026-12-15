@@ -115,6 +115,11 @@ export function selectedOrderCurrency(): string | null {
   return state.ready && state.current && state.current !== state.base ? state.current : null
 }
 
+/** Waluta sklepu — w niej API zwraca ceny produktów i koszyka. */
+export function shopBaseCurrency(): string {
+  return state.base || 'PLN'
+}
+
 export function useShopCurrency(projectConfig?: Ref<any> | null) {
   const { client } = useStorefront()
   onMounted(() => { void initShopCurrency(client.value) })
