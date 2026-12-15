@@ -5,6 +5,7 @@
  * Displays product price with optional compare-at price and discount badge.
  */
 
+import LcmsLowestPrice from './LcmsLowestPrice.vue'
 import { computed, inject, type Ref } from 'vue'
 import { getProductField } from '../../../utils/productField'
 import { calculateDiscount, hasDisplayablePrice } from '../../../utils/currency'
@@ -92,14 +93,17 @@ const badgeStyle = computed(() => {
     <span v-if="hasDiscount && showBadge" class="lcms-product-price__discount" :style="badgeStyle">
       -{{ discountPercent }}%
     </span>
+    <LcmsLowestPrice v-if="hasDiscount" :product="product" :money="money" :language="language" />
   </div>
 </template>
 
 <style scoped>
 .lcms-product-price {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.75rem;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
   font-family: var(--lcms-font-body, system-ui, sans-serif);
 }
 
