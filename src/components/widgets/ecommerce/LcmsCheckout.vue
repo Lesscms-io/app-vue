@@ -13,7 +13,7 @@ import { useCart } from '../../../composables/useCart'
 import { useCustomer } from '../../../composables/useCustomer'
 import { useToast } from '../../../composables/useToast'
 import { useShopCurrency, selectedOrderCurrency } from '../../../composables/useShopCurrency'
-import type { StorefrontShippingMethod, StorefrontPickupPoint, StorefrontAddress } from '../../../api/storefront'
+import type { StorefrontShippingMethod, StorefrontShippingRestriction, StorefrontPickupPoint, StorefrontAddress } from '../../../api/storefront'
 import { countriesFor } from '../../../data/countries'
 import LcmsCountrySelect from '../../common/LcmsCountrySelect.vue'
 import LcmsAddressBookModal from './LcmsAddressBookModal.vue'
@@ -58,6 +58,8 @@ const t = (key: string) => {
       billingAddress: 'Adres rozliczeniowy',
       sameAsShipping: 'Taki sam jak adres dostawy',
       shippingMethod: 'Metoda dostawy',
+      shippingOnly: 'dostępna dostawa',
+      shippingConflict: 'Produkty w koszyku nie mają wspólnej metody dostawy — zamów je osobno.',
       paymentMethod: 'Metoda płatności',
       notes: 'Uwagi do zamówienia',
       summary: 'Podsumowanie zamówienia',
@@ -128,6 +130,8 @@ const t = (key: string) => {
       billingAddress: 'Billing address',
       sameAsShipping: 'Same as shipping address',
       shippingMethod: 'Shipping method',
+      shippingOnly: 'available delivery',
+      shippingConflict: 'The products in your cart have no delivery method in common — please order them separately.',
       paymentMethod: 'Payment method',
       notes: 'Order notes',
       summary: 'Order summary',
@@ -226,6 +230,7 @@ const isSubmitting = ref(false)
 // flash "your cart is empty" during the async payment-init round-trip.
 const isFinalizing = ref(false)
 const shippingMethods = ref<StorefrontShippingMethod[]>([])
+const shippingRestrictions = ref<StorefrontShippingRestriction[]>([])
 const isLoadingShipping = ref(false)
 
 // BLIK direct flow — once initPayment fires, the customer has ~60s to confirm
@@ -650,23 +655,51 @@ async function loadPaymentMethods() {
 // Zmiana waluty na stronie = inne metody płatności.
 watch(currency, () => { void loadPaymentMethods() })
 
-// Load shipping methods up-front so the picker is visible before postal code is entered.
-// Postal-code watcher later refines the list via /shipping/calculate (country filter, future per-weight quotes).
+// Load shipping methods up-front so the picker is visible before postal code is entered;
+// with a postal code /shipping/calculate refines the list (country filter, future per-weight quotes).
+// Both know the cart, so products limited to some methods (alcohol — pickup only) narrow it.
+let shippingRequest = 0
 async function loadShippingMethods() {
   if (!client.value) return
+  const current = ++shippingRequest
+  const cartUuid = cart.cartUuid.value || undefined
   isLoadingShipping.value = true
+  let methods: StorefrontShippingMethod[] = []
+  let restrictions: StorefrontShippingRestriction[] = []
   try {
-    const response = await client.value.getShippingMethods()
-    shippingMethods.value = response.data || []
-    if (shippingMethods.value.length > 0 && !form.shipping_method) {
-      form.shipping_method = shippingMethods.value[0].code
+    if (form.shipping_postal_code.length >= 5) {
+      const { data } = await client.value.calculateShipping({
+        postal_code: form.shipping_postal_code,
+        country: form.shipping_country,
+        items_count: cart.itemsCount.value,
+        cart_uuid: cartUuid,
+      })
+      methods = data.methods || []
+      restrictions = data.restrictions || []
+    } else {
+      const response = await client.value.getShippingMethods(cartUuid)
+      methods = response.data || []
+      restrictions = response.restrictions || []
     }
   } catch {
-    shippingMethods.value = []
-  } finally {
-    isLoadingShipping.value = false
+    // no methods — the section says so
   }
+  // A newer request (cart or address changed meanwhile) owns the list.
+  if (current !== shippingRequest) return
+  shippingMethods.value = methods
+  shippingRestrictions.value = restrictions
+  // The chosen method may be gone for this cart — never submit a hidden one.
+  if (!methods.some(m => m.code === form.shipping_method)) {
+    form.shipping_method = methods[0]?.code || ''
+  }
+  isLoadingShipping.value = false
 }
+
+// The cart arrives after mount and may change on the page — allowed methods depend on it.
+watch(
+  () => (cart.cart.value?.items || []).map(i => i.product_uuid).sort().join(','),
+  (products) => { if (products) void loadShippingMethods() }
+)
 
 onMounted(() => {
   loadPaymentMethods()
@@ -1007,25 +1040,9 @@ onBeforeUnmount(destroyPickupMap)
 // Auto-recalculate shipping when address changes
 watch(
   () => [form.shipping_postal_code, form.shipping_country],
-  async () => {
-    if (!client.value || !form.shipping_postal_code || form.shipping_postal_code.length < 5) return
-    isLoadingShipping.value = true
-    try {
-      const response = await client.value.calculateShipping({
-        postal_code: form.shipping_postal_code,
-        country: form.shipping_country,
-        items_count: cart.itemsCount.value,
-        cart_uuid: cart.cartUuid.value || undefined,
-      })
-      shippingMethods.value = response.data.methods || []
-      if (shippingMethods.value.length > 0 && !form.shipping_method) {
-        form.shipping_method = shippingMethods.value[0].code
-      }
-    } catch {
-      shippingMethods.value = []
-    } finally {
-      isLoadingShipping.value = false
-    }
+  () => {
+    if (!form.shipping_postal_code || form.shipping_postal_code.length < 5) return
+    void loadShippingMethods()
   }
 )
 
@@ -1656,12 +1673,19 @@ async function retryBlik() {
           <section class="lcms-checkout__section">
             <h3 class="lcms-checkout__section-title">{{ t('shippingMethod') }}</h3>
 
+            <div v-if="shippingRestrictions.length > 0" class="lcms-checkout__restrictions">
+              <div v-for="(rule, index) in shippingRestrictions" :key="index">
+                <strong>{{ rule.products.join(', ') }}</strong> — {{ t('shippingOnly') }}: {{ rule.allowed_methods.map(m => m.name).join(', ') }}
+              </div>
+            </div>
+
             <div v-if="isLoadingShipping && shippingMethods.length === 0" class="lcms-checkout__loading-text">
               {{ props.language === 'en' ? 'Loading...' : 'Ładowanie...' }}
             </div>
 
             <div v-else-if="shippingMethods.length === 0" class="lcms-checkout__loading-text">
-              {{ props.language === 'en' ? 'No shipping methods configured' : 'Brak skonfigurowanych metod dostawy' }}
+              <template v-if="shippingRestrictions.length > 0">{{ t('shippingConflict') }}</template>
+              <template v-else>{{ props.language === 'en' ? 'No shipping methods configured' : 'Brak skonfigurowanych metod dostawy' }}</template>
             </div>
 
             <div v-else class="lcms-checkout__tile-grid">
@@ -2439,6 +2463,14 @@ async function retryBlik() {
   font-size: 0.9375rem;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.lcms-checkout__restrictions {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--lcms-color-border, #e5e7eb);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
 }
 
 .lcms-checkout__loading-text {

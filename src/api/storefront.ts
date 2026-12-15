@@ -463,6 +463,13 @@ export interface StorefrontOrder {
   updated_at: string
 }
 
+/** Why the cart has fewer delivery methods (e.g. alcohol — pickup only). */
+export interface StorefrontShippingRestriction {
+  name: string
+  products: string[]
+  allowed_methods: Array<{ code: string; name: string }>
+}
+
 export interface StorefrontShippingMethod {
   code: string
   name: string
@@ -703,14 +710,14 @@ export interface StorefrontClient {
   }>
 
   // Shipping
-  getShippingMethods(): Promise<{ data: StorefrontShippingMethod[] }>
+  getShippingMethods(cartUuid?: string): Promise<{ data: StorefrontShippingMethod[]; restrictions?: StorefrontShippingRestriction[] }>
   calculateShipping(data: {
     postal_code: string
     country: string
     weight?: number
     items_count?: number
     cart_uuid?: string
-  }): Promise<{ data: { postal_code: string; country: string; methods: StorefrontShippingMethod[] } }>
+  }): Promise<{ data: { postal_code: string; country: string; methods: StorefrontShippingMethod[]; restrictions?: StorefrontShippingRestriction[] } }>
   getPickupPoints(params: {
     postal_code?: string
     carrier?: string
@@ -956,7 +963,7 @@ export function createStorefrontClient(options: StorefrontClientOptions): Storef
       request('POST', '/cart/reorder', { body: { order_uuid: orderUuid }, requireAuth: true }),
 
     // Shipping
-    getShippingMethods: () => request('GET', '/shipping/methods'),
+    getShippingMethods: (cartUuid) => request('GET', '/shipping/methods', { params: cartUuid ? { cart_uuid: cartUuid } : undefined }),
     calculateShipping: (data) => request('POST', '/shipping/calculate', { body: data }),
     getPickupPoints: (params) => request('GET', '/shipping/points', { params }),
 
