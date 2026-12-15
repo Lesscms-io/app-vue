@@ -65,6 +65,9 @@ const inStock = computed(() => {
   return p.stock > 0
 })
 
+// Produkt z wariantami nie jest towarem: do koszyka trafia dopiero wybrany wariant.
+const isContainer = computed(() => product?.value?.is_container === true)
+
 const stockUnlimited = computed(() => {
   const p = product?.value
   if (!p) return false
@@ -85,7 +88,7 @@ function decreaseQty() {
 
 async function handleAddToCart() {
   const p = product?.value
-  if (!p || !inStock.value) return
+  if (!p || !inStock.value || isContainer.value) return
 
   isAdding.value = true
   try {
@@ -106,7 +109,11 @@ async function handleAddToCart() {
 
 <template>
   <div v-if="product" class="lcms-product-cart">
-    <div v-if="inStock" class="lcms-product-cart__actions">
+    <p v-if="isContainer" class="lcms-product-cart__choose-variant">
+      {{ language === 'en' ? 'Choose a variant to add it to the cart' : 'Wybierz wariant, aby dodać do koszyka' }}
+    </p>
+
+    <div v-else-if="inStock" class="lcms-product-cart__actions">
       <div v-if="showQuantity" class="lcms-product-cart__qty">
         <button type="button" class="lcms-product-cart__qty-btn" @click="decreaseQty" :disabled="quantity <= 1">−</button>
         <span class="lcms-product-cart__qty-value">{{ quantity }}</span>
@@ -222,6 +229,15 @@ async function handleAddToCart() {
 
 @keyframes lcms-product-cart-spin {
   to { transform: rotate(360deg); }
+}
+
+.lcms-product-cart__choose-variant {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background: var(--lcms-color-background-alt, #f3f4f6);
+  border-radius: var(--lcms-border-radius, 0.375rem);
+  font-weight: 500;
+  text-align: center;
 }
 
 .lcms-product-cart__out-of-stock {

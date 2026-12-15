@@ -31,12 +31,20 @@ const fieldComparePrice = computed(() => config.value.field_compare_price || 'co
 
 const { currency, money } = useShopCurrency(projectConfig)
 
+// Produkt z wariantami: klient płaci cenę wariantu, więc pokazujemy najniższą z nich.
+const isContainer = computed(() => product?.value?.is_container === true && hasDisplayablePrice(product.value.price_min))
+const fromLabel = computed(() =>
+  isContainer.value && product?.value?.price_varies === true ? (props.language === 'en' ? 'from ' : 'od ') : ''
+)
+
 const price = computed(() => {
+  if (isContainer.value && fieldPrice.value === 'price') return Number(product!.value.price_min)
   const val = getProductField(product?.value, fieldPrice.value)
   return val != null ? Number(val) : null
 })
 
 const comparePrice = computed(() => {
+  if (isContainer.value) return null
   const val = getProductField(product?.value, fieldComparePrice.value)
   return val != null ? Number(val) : null
 })
@@ -88,7 +96,7 @@ const badgeStyle = computed(() => {
       {{ money(comparePrice!) }}
     </span>
     <span class="lcms-product-price__current" :style="priceStyle">
-      {{ money(price) }}
+      {{ fromLabel }}{{ money(price) }}
     </span>
     <span v-if="hasDiscount && showBadge" class="lcms-product-price__discount" :style="badgeStyle">
       -{{ discountPercent }}%
