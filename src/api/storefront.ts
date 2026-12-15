@@ -218,6 +218,8 @@ export interface StorefrontProductChild {
   slug: string
   price: number
   compare_at_price: number | null
+  /** Omnibus: lowest price in the 30 days before the discount; null without a discount or history. */
+  lowest_price_30d?: number | null
   stock: number
   track_stock: boolean
   status: 'active' | 'inactive' | 'draft'
@@ -235,6 +237,8 @@ export interface StorefrontProduct {
   short_description: string | null
   price: number
   compare_at_price: number | null
+  /** Omnibus: lowest price in the 30 days before the discount; null without a discount or history. */
+  lowest_price_30d?: number | null
   cost_price: number | null
   stock: number
   track_stock: boolean

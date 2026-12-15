@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LcmsLowestPrice from './LcmsLowestPrice.vue'
 import { pluralWord } from '../../../utils/pluralCount'
 /**
  * Product Grid Widget (E-commerce)
@@ -686,6 +687,7 @@ const t = (key: string) => {
               {{ money(product.compare_at_price) }}
             </span>
             <span class="lcms-product-card__price">{{ priceLabel(product) }}</span>
+            <LcmsLowestPrice v-if="hasDiscount(product)" :product="product" :money="money" :language="language" />
           </div>
         </div>
         <div
@@ -695,6 +697,7 @@ const t = (key: string) => {
           <div v-if="showPrice && hasPrice(product)" class="lcms-product-card__price-wrap">
             <span v-if="hasDiscount(product)" class="lcms-product-card__price-original">{{ money(product.compare_at_price) }}</span>
             <span class="lcms-product-card__price">{{ priceLabel(product) }}</span>
+            <LcmsLowestPrice v-if="hasDiscount(product)" :product="product" :money="money" :language="language" />
           </div>
           <button
             v-if="canQuickAdd(product)"
@@ -1061,6 +1064,7 @@ const t = (key: string) => {
 .lcms-product-card__price-wrap {
   margin-top: auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
 }

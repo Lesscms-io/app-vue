@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LcmsLowestPrice from './LcmsLowestPrice.vue'
 import { computed, ref, onMounted, onServerPrefetch, watch, inject, type Ref } from 'vue'
 import { useLanguage } from '../../../composables/useLanguage'
 import { useStorefront } from '../../../composables/useStorefront'
@@ -277,6 +278,7 @@ const t = (key: string) => {
               {{ money(product.compare_at_price) }}
             </span>
             <span class="lcms-related-card__price">{{ money(product.price) }}</span>
+            <LcmsLowestPrice v-if="hasDiscount(product)" :product="product" :money="money" :language="language" />
           </div>
         </div>
       </a>

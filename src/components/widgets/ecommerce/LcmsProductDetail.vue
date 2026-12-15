@@ -5,6 +5,7 @@
  * Full product detail page with gallery, info, add to cart.
  */
 
+import LcmsLowestPrice from './LcmsLowestPrice.vue'
 import { computed, ref, onMounted, watch, inject, type Ref } from 'vue'
 import { useLanguage } from '../../../composables/useLanguage'
 import { useStorefront } from '../../../composables/useStorefront'
@@ -313,6 +314,7 @@ watch([resolvedSlug, isAvailable], () => {
             {{ money(effectiveProduct.compare_at_price) }}
           </span>
           <span class="lcms-product-detail__price">{{ money(effectiveProduct.price) }}</span>
+          <LcmsLowestPrice :product="effectiveProduct" :money="money" :language="language" />
         </div>
 
         <div
@@ -567,6 +569,7 @@ watch([resolvedSlug, isAvailable], () => {
 
 .lcms-product-detail__price-wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.75rem;
   margin-bottom: 1rem;
