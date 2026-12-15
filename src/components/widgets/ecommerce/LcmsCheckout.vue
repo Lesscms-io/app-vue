@@ -59,6 +59,7 @@ const t = (key: string) => {
       sameAsShipping: 'Taki sam jak adres dostawy',
       shippingMethod: 'Metoda dostawy',
       shippingOnly: 'dostępna dostawa',
+      shippingUnavailable: 'Brak dostawy do wybranego kraju dla tego zamówienia.',
       shippingConflict: 'Produkty w koszyku nie mają wspólnej metody dostawy — zamów je osobno.',
       paymentMethod: 'Metoda płatności',
       notes: 'Uwagi do zamówienia',
@@ -131,6 +132,7 @@ const t = (key: string) => {
       sameAsShipping: 'Same as shipping address',
       shippingMethod: 'Shipping method',
       shippingOnly: 'available delivery',
+      shippingUnavailable: 'No delivery available to the selected country for this order.',
       shippingConflict: 'The products in your cart have no delivery method in common — please order them separately.',
       paymentMethod: 'Payment method',
       notes: 'Order notes',
@@ -657,7 +659,11 @@ watch(currency, () => { void loadPaymentMethods() })
 
 // Load shipping methods up-front so the picker is visible before postal code is entered;
 // with a postal code /shipping/calculate refines the list (country filter, future per-weight quotes).
-// Both know the cart, so products limited to some methods (alcohol — pickup only) narrow it.
+// Both know the cart (its weight sets the price), so products limited to some methods (alcohol — pickup only) narrow it.
+// Foreign postal codes can be shorter than ours (DK, AT: 4 characters, IS: 3).
+const hasPostalCode = computed(() =>
+  form.shipping_postal_code.trim().length >= (form.shipping_country === 'PL' ? 5 : 3)
+)
 let shippingRequest = 0
 async function loadShippingMethods() {
   if (!client.value) return
@@ -667,9 +673,10 @@ async function loadShippingMethods() {
   let methods: StorefrontShippingMethod[] = []
   let restrictions: StorefrontShippingRestriction[] = []
   try {
-    if (form.shipping_postal_code.length >= 5) {
+    // Abroad the price depends on the country, so don't wait for the code with domestic prices on screen.
+    if (hasPostalCode.value || form.shipping_country !== 'PL') {
       const { data } = await client.value.calculateShipping({
-        postal_code: form.shipping_postal_code,
+        postal_code: form.shipping_postal_code.trim() || '-',
         country: form.shipping_country,
         items_count: cart.itemsCount.value,
         cart_uuid: cartUuid,
@@ -697,7 +704,7 @@ async function loadShippingMethods() {
 
 // The cart arrives after mount and may change on the page — allowed methods depend on it.
 watch(
-  () => (cart.cart.value?.items || []).map(i => i.product_uuid).sort().join(','),
+  () => (cart.cart.value?.items || []).map(i => `${i.product_uuid}x${i.quantity}`).sort().join(','),
   (products) => { if (products) void loadShippingMethods() }
 )
 
@@ -1040,8 +1047,8 @@ onBeforeUnmount(destroyPickupMap)
 // Auto-recalculate shipping when address changes
 watch(
   () => [form.shipping_postal_code, form.shipping_country],
-  () => {
-    if (!form.shipping_postal_code || form.shipping_postal_code.length < 5) return
+  ([, country], [, previousCountry]) => {
+    if (country === previousCountry && !hasPostalCode.value) return
     void loadShippingMethods()
   }
 )
@@ -1685,7 +1692,7 @@ async function retryBlik() {
 
             <div v-else-if="shippingMethods.length === 0" class="lcms-checkout__loading-text">
               <template v-if="shippingRestrictions.length > 0">{{ t('shippingConflict') }}</template>
-              <template v-else>{{ props.language === 'en' ? 'No shipping methods configured' : 'Brak skonfigurowanych metod dostawy' }}</template>
+              <template v-else>{{ t('shippingUnavailable') }}</template>
             </div>
 
             <div v-else class="lcms-checkout__tile-grid">
