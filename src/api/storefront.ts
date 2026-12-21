@@ -416,6 +416,8 @@ export interface StorefrontOrder {
   subtotal: number
   discount: number
   shipping_cost: number
+  // Dopłata do pobrania (0 gdy brak); wliczona w total.
+  payment_fee?: number
   total: number
   currency: string
   payment_method: string | null
@@ -734,7 +736,7 @@ export interface StorefrontClient {
 
   // Payments
   initPayment(orderUuid: string, method: string, returnUrl?: string, blikCode?: string): Promise<{ data: PaymentInitResponse }>
-  getPaymentMethods(currency?: string | null): Promise<{ data: Array<{ code: string; name: string; sandbox?: boolean | null; logo_url?: string | null }> }>
+  getPaymentMethods(currency?: string | null): Promise<{ data: Array<{ code: string; name: string; sandbox?: boolean | null; logo_url?: string | null; fee?: number }> }>
   getPaymentStatus(paymentId: string): Promise<{ data: { payment_id: string; status: string; order_uuid?: string } }>
   chargeBlik(paymentId: string, blikCode: string): Promise<{ data: { payment_uuid: string; status: string } }>
 

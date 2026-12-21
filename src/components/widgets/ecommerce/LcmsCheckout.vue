@@ -69,6 +69,7 @@ const t = (key: string) => {
       discount: 'Rabat',
       perItem: 'szt.',
       shippingCost: 'Wysyłka',
+      paymentFee: 'Opłata za pobranie',
       total: 'Razem',
       name: 'Imię i nazwisko',
       email: 'Email',
@@ -142,6 +143,7 @@ const t = (key: string) => {
       discount: 'Discount',
       perItem: 'item',
       shippingCost: 'Shipping',
+      paymentFee: 'Cash on delivery fee',
       total: 'Total',
       name: 'Full name',
       email: 'Email',
@@ -343,7 +345,8 @@ function loadMorePickupPoints() {
 // Payment methods come from the shop's admin settings (via storefront API)
 // — no hardcoded client-side catalog. Localized labels override the server
 // name when available so the UI stays translated.
-interface PaymentMethod { code: string; name: string }
+// fee: dopłata do pobrania (cash), w walucie zamówienia z /payments/methods; 0/brak = nic nie dolicza.
+interface PaymentMethod { code: string; name: string; fee?: number; logo_url?: string | null }
 const remotePaymentMethods = ref<PaymentMethod[]>([])
 const isLoadingPaymentMethods = ref(false)
 
@@ -366,7 +369,14 @@ const paymentMethods = computed(() =>
     code: m.code,
     label: paymentLabelFor(m.code, m.name),
     logo_url: m.logo_url || null,
+    fee: Number(m.fee) || 0,
   }))
+)
+
+// Dopłata wybranej metody (pobranie). Kwota przychodzi już w walucie zamówienia,
+// więc nie przeliczamy jej; BE i tak liczy ją przy złożeniu zamówienia.
+const paymentFee = computed(() =>
+  paymentMethods.value.find(m => m.code === form.payment_method)?.fee || 0
 )
 
 // Fallback boxicons class when a method has no admin-uploaded logo.
@@ -413,13 +423,17 @@ const otherDiscount = computed(() => {
   const tiers = tierDiscounts.value.reduce((sum, d) => sum + d.amount, 0)
   return Math.max(0, Math.round((discount.value - tiers) * 100) / 100)
 })
-const total = computed(() => Math.max(0, subtotal.value - discount.value) + shippingCost.value)
+const total = computed(() => Math.max(0, subtotal.value - discount.value) + shippingCost.value + paymentFee.value)
 // To samo w walucie klienta: suma z zaokrąglonych cen pozycji, rabat i dostawa dokładnie (jak zamówienie).
 const currencyIsBase = computed(() => !selectedOrderCurrency())
 const displaySums = computed(() => cartSums(cart.cart.value?.items, {
   discount: discount.value,
   shipping_cost: shippingCost.value,
 }))
+// W walucie klienta suma z cartSums nie zna dopłaty (już w walucie zamówienia) — dolicz ją tutaj.
+const displayTotal = computed(() =>
+  currencyIsBase.value ? total.value : Math.round((displaySums.value.total + paymentFee.value) * 100) / 100
+)
 
 function tierValue(type: string, value: number): string {
   return type === 'percentage' ? `−${value}%` : `${moneyExact(value)} / ${t('perItem')}`
@@ -1902,6 +1916,7 @@ async function retryBlik() {
                 </div>
                 <div class="lcms-checkout__tile-body">
                   <div class="lcms-checkout__tile-name">{{ method.label }}</div>
+                  <div v-if="method.fee > 0" class="lcms-checkout__tile-fee">+ {{ format(method.fee) }}</div>
                 </div>
               </label>
             </div>
@@ -1982,11 +1997,16 @@ async function retryBlik() {
             <span>{{ moneyExact(shippingCost) }}</span>
           </div>
 
+          <div v-if="paymentFee > 0" class="lcms-checkout__summary-row">
+            <span>{{ t('paymentFee') }}</span>
+            <span>{{ format(paymentFee) }}</span>
+          </div>
+
           <div class="lcms-checkout__summary-divider" />
 
           <div class="lcms-checkout__summary-row lcms-checkout__summary-row--total">
             <span>{{ t('total') }}</span>
-            <span>{{ format(currencyIsBase ? total : displaySums.total) }}</span>
+            <span>{{ format(displayTotal) }}</span>
           </div>
 
           <button
@@ -2465,6 +2485,11 @@ async function retryBlik() {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
+}
+
+.lcms-checkout__tile-fee {
+  font-size: 0.85em;
+  opacity: 0.75;
 }
 
 .lcms-checkout__tile-name {

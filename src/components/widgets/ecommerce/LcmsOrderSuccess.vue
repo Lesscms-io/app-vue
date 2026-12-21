@@ -58,6 +58,7 @@ const t = (key: string) => {
       shippingAddress: 'Adres dostawy',
       subtotal: 'Suma częściowa',
       shipping: 'Wysyłka',
+      paymentFee: 'Opłata za pobranie',
       discount: 'Rabat',
       total: 'Razem',
       continueShopping: 'Kontynuuj zakupy',
@@ -96,6 +97,7 @@ const t = (key: string) => {
       shippingAddress: 'Shipping address',
       subtotal: 'Subtotal',
       shipping: 'Shipping',
+      paymentFee: 'Cash on delivery fee',
       discount: 'Discount',
       total: 'Total',
       continueShopping: 'Continue shopping',
@@ -372,6 +374,7 @@ function formatOrderPrice(value: number | null | undefined): string {
       <section v-if="showTotals" class="lcms-order-success__totals">
         <div><span>{{ t('subtotal') }}</span><span>{{ formatOrderPrice(order.subtotal) }}</span></div>
         <div v-if="order.shipping_cost"><span>{{ t('shipping') }}</span><span>{{ formatOrderPrice(order.shipping_cost) }}</span></div>
+        <div v-if="order.payment_fee"><span>{{ t('paymentFee') }}</span><span>{{ formatOrderPrice(order.payment_fee) }}</span></div>
         <div v-if="order.discount"><span>{{ t('discount') }}</span><span>−{{ formatOrderPrice(order.discount) }}</span></div>
         <div class="lcms-order-success__total"><span>{{ t('total') }}</span><span>{{ formatOrderPrice(order.total) }}</span></div>
       </section>
