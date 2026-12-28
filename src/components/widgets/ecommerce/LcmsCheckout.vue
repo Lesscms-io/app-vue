@@ -346,7 +346,8 @@ function loadMorePickupPoints() {
 // — no hardcoded client-side catalog. Localized labels override the server
 // name when available so the UI stays translated.
 // fee: dopłata do pobrania (cash), w walucie zamówienia z /payments/methods; 0/brak = nic nie dolicza.
-interface PaymentMethod { code: string; name: string; fee?: number; logo_url?: string | null }
+// fee_shipping_methods: dostawy, przy których dopłata obowiązuje; pusta lista/brak = przy każdej.
+interface PaymentMethod { code: string; name: string; fee?: number; fee_shipping_methods?: string[]; logo_url?: string | null }
 const remotePaymentMethods = ref<PaymentMethod[]>([])
 const isLoadingPaymentMethods = ref(false)
 
@@ -369,7 +370,7 @@ const paymentMethods = computed(() =>
     code: m.code,
     label: paymentLabelFor(m.code, m.name),
     logo_url: m.logo_url || null,
-    fee: Number(m.fee) || 0,
+    fee: !m.fee_shipping_methods?.length || m.fee_shipping_methods.includes(form.shipping_method) ? Number(m.fee) || 0 : 0,
   }))
 )
 

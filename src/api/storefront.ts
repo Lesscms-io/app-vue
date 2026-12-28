@@ -736,7 +736,7 @@ export interface StorefrontClient {
 
   // Payments
   initPayment(orderUuid: string, method: string, returnUrl?: string, blikCode?: string): Promise<{ data: PaymentInitResponse }>
-  getPaymentMethods(currency?: string | null): Promise<{ data: Array<{ code: string; name: string; sandbox?: boolean | null; logo_url?: string | null; fee?: number }> }>
+  getPaymentMethods(currency?: string | null): Promise<{ data: Array<{ code: string; name: string; sandbox?: boolean | null; logo_url?: string | null; fee?: number; fee_shipping_methods?: string[] }> }>
   getPaymentStatus(paymentId: string): Promise<{ data: { payment_id: string; status: string; order_uuid?: string } }>
   chargeBlik(paymentId: string, blikCode: string): Promise<{ data: { payment_uuid: string; status: string } }>
 
